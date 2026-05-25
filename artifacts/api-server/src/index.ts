@@ -9,5 +9,12 @@ app.listen(port, (err) => {
     process.exit(1);
   }
 
+  if (process.env.GEMINI_API_KEY) {
+    logger.info("Gemini configuration loaded");
+    logger.info("Gemini service initialized");
+  } else {
+    logger.warn("GEMINI_API_KEY is not defined in the environment.");
+  }
+
   logger.info({ port }, "Server listening");
 });

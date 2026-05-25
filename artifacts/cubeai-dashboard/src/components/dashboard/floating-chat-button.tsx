@@ -48,24 +48,50 @@ export function FloatingChatButton() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, typing, open]);
 
-  function submitQuestion(question: string) {
+  async function submitQuestion(question: string) {
     const trimmed = question.trim();
     if (!trimmed) return;
 
-    setMessages((items) => [
-      ...items,
-      { id: Date.now(), role: "user", text: trimmed }
-    ]);
+    const newUserMsg: Message = { id: Date.now(), role: "user", text: trimmed };
+    const updatedMessages = [...messages, newUserMsg];
+    setMessages(updatedMessages);
     setInput("");
     setTyping(true);
 
-    window.setTimeout(() => {
-      setTyping(false);
+    try {
+      const history = updatedMessages.map(msg => ({
+        role: msg.role,
+        content: msg.text
+      }));
+
+      const res = await fetch("/api/v1/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ messages: history })
+      });
+
+      if (!res.ok) {
+        throw new Error(`Server returned ${res.status}`);
+      }
+
+      const data = await res.json();
+      const answer = data.message || "No response received.";
+
       setMessages((items) => [
         ...items,
-        { id: Date.now() + 1, role: "assistant", text: buildAnswer(trimmed) }
+        { id: Date.now() + 1, role: "assistant", text: answer }
       ]);
-    }, 520);
+    } catch (err: any) {
+      notify("Copilot Error", err.message || "An unexpected error occurred.");
+      setMessages((items) => [
+        ...items,
+        { id: Date.now() + 1, role: "assistant", text: `I encountered an error trying to connect to Gemini: ${err.message}` }
+      ]);
+    } finally {
+      setTyping(false);
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
